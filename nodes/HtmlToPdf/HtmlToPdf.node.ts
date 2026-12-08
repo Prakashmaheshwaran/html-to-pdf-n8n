@@ -34,8 +34,8 @@ export class HtmlToPdf implements INodeType {
 		defaults: {
 			name: 'HTML to PDF',
 		},
-		inputs: [NodeConnectionType.Main],
-		outputs: [NodeConnectionType.Main],
+		inputs: ['main' as NodeConnectionType],
+		outputs: ['main' as NodeConnectionType],
 		properties: [
 			{
 				displayName: 'HTML Content',
