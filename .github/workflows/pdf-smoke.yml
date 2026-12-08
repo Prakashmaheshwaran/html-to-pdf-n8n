@@ -1,0 +1,24 @@
+name: Packed PDF conversion
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  packed-pdf:
+    runs-on: ubuntu-24.04
+    container: node:22.23.5-bookworm@sha256:452a97b71465cc1dfb61eddf8e5f3b6f156bab7de21f37d25d8a61eaccc24844
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install isolated test renderer
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends wkhtmltopdf=0.12.6-2+b1 poppler-utils fonts-dejavu-core
+          wkhtmltopdf --version
+      - name: Build and test packed node
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+          packed=$(mktemp -d)
+          npm pack --pack-destination "$packed"
+          tar -xf "$packed"/*.tgz -C "$packed"
+          NODE_PATH="$PWD/node_modules" QT_QPA_PLATFORM=offscreen TEST_REAL_PDF=1 TEST_PACKAGE_ROOT="$packed/package" node --test test/node.test.js

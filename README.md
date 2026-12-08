@@ -14,31 +14,15 @@ A custom n8n node for converting HTML content to PDF using wkhtmltopdf.
 
 ## Prerequisites
 
-This node requires wkhtmltopdf to be installed on your system. The node will automatically detect the correct path based on your operating system:
+This node requires wkhtmltopdf 0.12.6 on the self-hosted n8n execution worker. Set `WKHTMLTOPDF_PATH` to its executable, or use the platform default below. The node also searches `PATH` when the default file is absent.
 
 - **Windows**: `C:\Program Files\wkhtmltopdf\bin\wkhtmltopdf.exe`
 - **Linux**: `/usr/bin/wkhtmltopdf`
 - **macOS**: `/usr/local/bin/wkhtmltopdf`
 
-### Windows
-Download and install from: https://wkhtmltopdf.org/downloads.html
-
-### macOS
-```bash
-brew install wkhtmltopdf
-```
-
-### Linux (Ubuntu/Debian)
-```bash
-sudo apt-get install wkhtmltopdf
-```
-
-### Linux (CentOS/RHEL/Fedora)
-```bash
-sudo yum install wkhtmltopdf
-# or for newer versions:
-sudo dnf install wkhtmltopdf
-```
+The [renderer is archived](https://github.com/wkhtmltopdf/wkhtmltopdf); see its [security guidance](https://wkhtmltopdf.org/status.html).
+Render only trusted HTML, URLs and subresources. HTTP(S) pages, redirects, and embedded assets can reach the worker's network.
+Isolate the worker and restrict its outbound access. Disabling JavaScript and local file access does not sandbox the archived engine.
 
 ## Installation
 
@@ -63,13 +47,15 @@ sudo dnf install wkhtmltopdf
 ## Configuration Options
 
 - **HTML Content**: Direct HTML content to convert
-- **HTML URL**: URL of a webpage to convert
+- **HTML URL**: HTTP(S) URL of a webpage to convert; takes precedence over HTML Content
 - **Output Format**: Choose between Base64, Binary, or File Path
 - **Page Size**: A4, A3, A5, Letter, Legal
 - **Orientation**: Portrait or Landscape
 - **Margins**: Top, Right, Bottom, Left margins
-- **Enable JavaScript**: Allow JavaScript execution
-- **Custom Options**: Additional wkhtmltopdf command-line options
+- **Enable JavaScript**: Off by default. Local file access is always disabled.
+- **Custom Options**: Space-separated flags: `--disable-smart-shrinking`, `--enable-smart-shrinking`, `--print-media-type`, `--no-print-media-type`, `--grayscale`, `--lowquality`, `--background`, `--no-background`, `--images`, `--no-images`, `--no-pdf-compression`. Some require patched Qt.
+- **File Path**: Returns a file in a private temporary directory on the executing worker. After consumption, remove the file and its directory. Binary and Base64 modes do not create output files.
+- **Limits**: Each conversion is limited to two minutes and 64 MiB of buffered output per stream.
 
 ## License
 
