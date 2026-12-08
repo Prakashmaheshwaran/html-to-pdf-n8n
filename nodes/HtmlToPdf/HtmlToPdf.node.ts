@@ -7,29 +7,27 @@ import {
 	NodeConnectionType,
 } from 'n8n-workflow';
 
-const wkhtmltopdf = require('wkhtmltopdf');
-import * as fs from 'fs';
+import { promises as fs } from 'fs';
 import * as path from 'path';
 import * as os from 'os';
+import { renderPdf } from './render';
 
-// Configure wkhtmltopdf path based on platform
-if (os.platform() === 'win32') {
-	wkhtmltopdf.command = 'C:\\Program Files\\wkhtmltopdf\\bin\\wkhtmltopdf.exe';
-} else if (os.platform() === 'linux') {
-	wkhtmltopdf.command = '/usr/bin/wkhtmltopdf';
-} else if (os.platform() === 'darwin') {
-	// macOS - try common installation paths
-	wkhtmltopdf.command = '/usr/local/bin/wkhtmltopdf';
+function pdfFilename(name: string): string {
+	if (!name) return `html_to_pdf_${Date.now()}.pdf`;
+	if (/[<>:"/\\|?*]/.test(name) || Array.from(name).some(c => c.charCodeAt(0) < 32) ||
+		/^(?:\.{1,2}$|(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$))/i.test(name)) {
+		throw new Error('Output Filename must be a plain filename');
+	}
+	return /\.pdf$/i.test(name) ? name : `${name}.pdf`;
 }
 
 export class HtmlToPdf implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'HTML to PDF',
 		name: 'htmlToPdf',
-		icon: 'file:htmlToPdf.svg',
+		icon: 'file:icons/htmlToPdf.svg',
 		group: ['transform'],
 		version: 1,
-		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description: 'Convert HTML content to PDF using wkhtmltopdf',
 		defaults: {
 			name: 'HTML to PDF',
@@ -183,7 +181,14 @@ export class HtmlToPdf implements INodeType {
 				},
 				default: '',
 				placeholder: '--disable-smart-shrinking --print-media-type',
-				description: 'Additional wkhtmltopdf options (space-separated)',
+				description: 'Space-separated rendering flags from the allowlist in the README',
+			},
+			{
+				displayName: 'Custom wkhtmltopdf Path',
+				name: 'customPath',
+				type: 'string',
+				default: '',
+				description: 'A standard renderer path or the path authorized by WKHTMLTOPDF_PATH on the worker',
 			},
 		],
 	};
@@ -197,7 +202,7 @@ export class HtmlToPdf implements INodeType {
 				const htmlContent = this.getNodeParameter('htmlContent', i) as string;
 				const htmlUrl = this.getNodeParameter('htmlUrl', i) as string;
 				const outputFormat = this.getNodeParameter('outputFormat', i) as string;
-				const outputFilename = this.getNodeParameter('outputFilename', i) as string;
+				const outputFilename = this.getNodeParameter('outputFilename', i, '') as string;
 				const pageSize = this.getNodeParameter('pageSize', i) as string;
 				const orientation = this.getNodeParameter('orientation', i) as string;
 				const marginTop = this.getNodeParameter('marginTop', i) as string;
@@ -207,77 +212,17 @@ export class HtmlToPdf implements INodeType {
 				const enableJavaScript = this.getNodeParameter('enableJavaScript', i) as boolean;
 				const customOptions = this.getNodeParameter('customOptions', i) as string;
 
-				// Validate input
-				if (!htmlContent && !htmlUrl) {
-					throw new NodeOperationError(this.getNode(), 'Either HTML Content or HTML URL must be provided');
-				}
-
-				// Prepare wkhtmltopdf options
-				const options: any = {
-					pageSize: pageSize,
-					orientation: orientation,
-					marginTop: marginTop,
-					marginRight: marginRight,
-					marginBottom: marginBottom,
-					marginLeft: marginLeft,
-					enableLocalFileAccess: true,
-					javascript: enableJavaScript,
-				};
-
-				// Add custom options if provided
-				if (customOptions) {
-					const customOpts = customOptions.split(' ').filter(opt => opt.trim());
-					customOpts.forEach(opt => {
-						if (opt.startsWith('--')) {
-							const key = opt.substring(2);
-							options[key] = true;
-						} else if (opt.includes('=')) {
-							const [key, value] = opt.split('=');
-							options[key] = value;
-						}
-					});
-				}
-
-				let pdfBuffer: Buffer;
-
-				if (htmlUrl) {
-					// Convert from URL
-					pdfBuffer = await new Promise<Buffer>((resolve, reject) => {
-						wkhtmltopdf(htmlUrl, options, (err: any, stream: any) => {
-							if (err) {
-								reject(err);
-							} else {
-								const chunks: Buffer[] = [];
-								stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-								stream.on('end', () => resolve(Buffer.concat(chunks)));
-								stream.on('error', reject);
-							}
-						});
-					});
-				} else {
-					// Convert from HTML content
-					pdfBuffer = await new Promise<Buffer>((resolve, reject) => {
-						wkhtmltopdf(htmlContent, options, (err: any, stream: any) => {
-							if (err) {
-								reject(err);
-							} else {
-								const chunks: Buffer[] = [];
-								stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-								stream.on('end', () => resolve(Buffer.concat(chunks)));
-								stream.on('error', reject);
-							}
-						});
-					});
-				}
-
-				// Generate filename
-				const timestamp = Date.now();
-				const defaultFileName = `html_to_pdf_${timestamp}.pdf`;
-				const finalFileName = outputFilename ? 
-					(outputFilename.endsWith('.pdf') ? outputFilename : `${outputFilename}.pdf`) : 
-					defaultFileName;
-
-				let result: any = {};
+				const finalFileName = pdfFilename(outputFilename);
+				const args = [
+					'--quiet', '--disable-local-file-access',
+					enableJavaScript ? '--enable-javascript' : '--disable-javascript',
+					'--page-size', pageSize, '--orientation', orientation,
+					'--margin-top', marginTop, '--margin-right', marginRight,
+					'--margin-bottom', marginBottom, '--margin-left', marginLeft,
+				];
+				const customPath = this.getNodeParameter('customPath', i, '') as string;
+				const pdfBuffer = await renderPdf(htmlContent, htmlUrl, args, customOptions, customPath);
+				let result: INodeExecutionData;
 
 				switch (outputFormat) {
 					case 'base64':
@@ -292,22 +237,23 @@ export class HtmlToPdf implements INodeType {
 
 					case 'binary':
 						result = {
+							json: items[i].json,
 							binary: {
-								pdf: {
-									data: pdfBuffer.toString('base64'),
-									mimeType: 'application/pdf',
-									fileName: finalFileName,
-									fileExtension: 'pdf',
-								},
+								...items[i].binary,
+								pdf: await this.helpers.prepareBinaryData(pdfBuffer, finalFileName, 'application/pdf'),
 							},
 						};
 						break;
 
 					case 'filepath': {
-						const tempDir = os.tmpdir();
+						const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'n8n-html-pdf-'));
 						const filePath = path.join(tempDir, finalFileName);
-						
-						fs.writeFileSync(filePath, pdfBuffer);
+						try {
+							await fs.writeFile(filePath, pdfBuffer, { flag: 'wx', mode: 0o600 });
+						} catch (error) {
+							await fs.rm(tempDir, { recursive: true, force: true });
+							throw error;
+						}
 						
 						result = {
 							json: {
@@ -326,6 +272,7 @@ export class HtmlToPdf implements INodeType {
 				returnData.push({
 					...items[i],
 					...result,
+					pairedItem: { item: i },
 				});
 
 			} catch (error: any) {
@@ -334,9 +281,10 @@ export class HtmlToPdf implements INodeType {
 						json: {
 							error: error.message,
 						},
+						pairedItem: { item: i },
 					});
 				} else {
-					throw error;
+					throw new NodeOperationError(this.getNode(), error, { itemIndex: i });
 				}
 			}
 		}

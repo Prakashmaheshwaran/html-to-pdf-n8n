@@ -6,14 +6,14 @@
     "n8n-community-node-package"
   ],
   "license": "MIT",
-  "homepage": "https://github.com/diino/n8n-nodes-html-to-pdf",
+  "homepage": "https://github.com/Prakashmaheshwaran/html-to-pdf-n8n",
   "author": {
     "name": "diino",
     "email": "diino@example.com"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/diino/n8n-nodes-html-to-pdf.git"
+    "url": "git+https://github.com/Prakashmaheshwaran/html-to-pdf-n8n.git"
   },
   "main": "index.js",
   "scripts": {
@@ -22,10 +22,11 @@
     "format": "prettier nodes credentials --write",
     "lint": "eslint nodes/**/*.ts",
     "lintfix": "eslint nodes/**/*.ts --fix",
-    "prepublishOnly": "npm run build && npm run lint -s"
+    "prepublishOnly": "npm run build && npm run lint -s",
+    "test": "npm run build && node --test test/node.test.js"
   },
   "files": [
-    "dist"
+    "dist/nodes"
   ],
   "n8n": {
     "n8nNodesApiVersion": 1,
@@ -48,9 +49,6 @@
   },
   "peerDependencies": {
     "n8n-workflow": "*"
-  },
-  "dependencies": {
-    "wkhtmltopdf": "^0.4.0"
   },
   "overrides": {
     "form-data": "4.0.6"
