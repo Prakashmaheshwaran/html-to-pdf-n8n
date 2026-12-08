@@ -183,6 +183,13 @@ export class HtmlToPdf implements INodeType {
 				placeholder: '--disable-smart-shrinking --print-media-type',
 				description: 'Space-separated rendering flags from the allowlist in the README',
 			},
+			{
+				displayName: 'Custom wkhtmltopdf Path',
+				name: 'customPath',
+				type: 'string',
+				default: '',
+				description: 'A standard renderer path or the path authorized by WKHTMLTOPDF_PATH on the worker',
+			},
 		],
 	};
 
@@ -213,7 +220,8 @@ export class HtmlToPdf implements INodeType {
 					'--margin-top', marginTop, '--margin-right', marginRight,
 					'--margin-bottom', marginBottom, '--margin-left', marginLeft,
 				];
-				const pdfBuffer = await renderPdf(htmlContent, htmlUrl, args, customOptions);
+				const customPath = this.getNodeParameter('customPath', i, '') as string;
+				const pdfBuffer = await renderPdf(htmlContent, htmlUrl, args, customOptions, customPath);
 				let result: INodeExecutionData;
 
 				switch (outputFormat) {

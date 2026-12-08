@@ -54,8 +54,9 @@ Isolate the worker and restrict its outbound access. Disabling JavaScript and lo
 - **Margins**: Top, Right, Bottom, Left margins
 - **Enable JavaScript**: Off by default. Local file access is always disabled.
 - **Custom Options**: Space-separated flags: `--disable-smart-shrinking`, `--enable-smart-shrinking`, `--print-media-type`, `--no-print-media-type`, `--grayscale`, `--lowquality`, `--background`, `--no-background`, `--images`, `--no-images`, `--no-pdf-compression`. Some require patched Qt.
-- **File Path**: Returns a file in a private temporary directory on the executing worker. After consumption, remove the file and its directory. Binary and Base64 modes do not create output files.
-- **Limits**: Each conversion is limited to two minutes and 64 MiB of buffered output per stream.
+- **Custom wkhtmltopdf Path**: Existing custom paths must be standard renderer locations or match the worker's `WKHTMLTOPDF_PATH`.
+- **File Path**: Returns a file in a private temporary directory on the executing worker. After consumption, remove the file and its directory. All modes remove their private rendering scratch directory after conversion.
+- **Limits**: Rendering times out after two minutes. PDFs larger than 64 MiB are rejected before loading them into memory.
 
 ## License
 

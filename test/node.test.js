@@ -43,7 +43,7 @@ test('literal input, option mapping, output contracts, and per-item failure', as
 const fs = require('fs');
 const html = fs.readFileSync(0, 'utf8');
 if (html === 'renderer failure') process.exit(2);
-process.stdout.write('%PDF-' + JSON.stringify([process.argv.slice(2), html]));
+fs.writeFileSync(process.argv.at(-1), '%PDF-' + JSON.stringify([process.argv.slice(2, -1), html]));
 `, { mode: 0o700 });
 	process.env.WKHTMLTOPDF_PATH = executable;
 	const literal = 'https://example.invalid/literal';
@@ -58,13 +58,13 @@ process.stdout.write('%PDF-' + JSON.stringify([process.argv.slice(2), html]));
 	const decode = bytes => JSON.parse(Buffer.from(bytes, 'base64').toString().slice(5));
 	const [args, stdin] = decode(rows[0].json.pdf);
 	assert.equal(stdin, literal);
-	assert.deepEqual(args.slice(-3), ['--grayscale', '-', '-']);
+	assert.deepEqual(args.slice(-2), ['--grayscale', '-']);
 	assert.ok(args.includes('--disable-javascript'));
 	assert.ok(args.includes('--disable-local-file-access'));
 	const [urlArgs, empty] = decode(rows[1].binary.pdf.data);
 	assert.equal(empty, '');
 	assert.ok(urlArgs.includes('--enable-javascript'));
-	assert.deepEqual(urlArgs.slice(-2), ['https://example.invalid/', '-']);
+	assert.equal(urlArgs.at(-1), 'https://example.invalid/');
 	assert.deepEqual(rows[1].json, { original: true });
 	assert.ok(rows[1].binary.other);
 	for (const [i, row] of rows.entries()) {
